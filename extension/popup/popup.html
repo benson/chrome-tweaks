@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chrome Tweaks</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" class="logo" />
+        <div>
+          <h1 class="title">Chrome Tweaks</h1>
+          <p class="subtitle" id="activeSummary">2 tweaks enabled</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Tweak 1: Windowed Fullscreen -->
+    <section class="card">
+      <label class="row toggle-row" for="wfEnabled">
+        <div class="row-text">
+          <span class="row-title">Windowed Fullscreen</span>
+          <span class="row-desc">Keep video fullscreen inside Chrome</span>
+        </div>
+        <div class="switch">
+          <input type="checkbox" id="wfEnabled" checked />
+          <span class="slider"></span>
+        </div>
+      </label>
+
+      <div class="subcontrols" id="wfSubcontrols">
+        <div class="divider" id="wfSiteDivider"></div>
+
+        <label class="row toggle-row compact" for="wfSiteToggle" id="wfSiteRow">
+          <div class="row-text">
+            <span class="row-subtitle">Enabled on <strong id="wfSiteHost">—</strong></span>
+          </div>
+          <div class="switch small">
+            <input type="checkbox" id="wfSiteToggle" checked />
+            <span class="slider"></span>
+          </div>
+        </label>
+
+        <div class="segmented" role="radiogroup" aria-label="Fullscreen intercept scope">
+          <button type="button" class="seg-btn active" id="wfModeVideos">
+            Videos &amp; players
+          </button>
+          <button type="button" class="seg-btn" id="wfModeAll">
+            All fullscreen
+          </button>
+        </div>
+
+        <button type="button" class="exit-btn hidden" id="wfExitBtn">
+          Exit Windowed Fullscreen
+        </button>
+
+        <p class="hint">
+          Hold <kbd>Shift</kbd> + click for monitor fullscreen · <kbd>Esc</kbd> to exit
+        </p>
+      </div>
+    </section>
+
+    <!-- Tweak 2: TweetClip -->
+    <section class="card">
+      <label class="row toggle-row" for="tcEnabled">
+        <div class="row-text">
+          <span class="row-title">
+            TweetClip
+            <span class="pill hidden" id="tcActivePill">On X</span>
+          </span>
+          <span class="row-desc">Right-click X/Twitter videos to copy MP4</span>
+        </div>
+        <div class="switch">
+          <input type="checkbox" id="tcEnabled" checked />
+          <span class="slider"></span>
+        </div>
+      </label>
+    </section>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

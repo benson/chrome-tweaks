@@ -1,0 +1,9 @@
+{
+  "name": "com.bensonperry.tweetclip",
+  "description": "tweetclip native host",
+  "path": "tweetclip.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://lamoahdhghmkgfeobjpgoblaoedpahjh/"
+  ]
+}
