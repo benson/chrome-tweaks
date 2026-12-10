@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "A modular collection of personal browser tweaks: windowed video fullscreen, TweetClip (copy X/Twitter videos to clipboard), and Video Wall (drop videos into Chrome to tile them in one tab).",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkV6Fy9PRZKBkp1qsM0a+kG/HreJ55r2FkA4lZQHuGSLh6qq8nWF5YSxnuW8omG8QjKGCwYvtdBT4LOUcI/zhJAKlOF+0Gu1T7ttRGw99D4h85fnntWXg6YDjGsMYpJna5SlTUiucTtyC+3VgZxILNMSmjoO291vXvT7adUoExpxzcmHra1Arlpb17v1XdI+4/7o6SO0RoLb+IBaRfcr2tBl50V0T/93Y2sNEuzkwZl22ZBVUABrsnjtPYN4j087VNj/Ssc8utmemiZBRzguJt4fDBJb8XeW65r12tyz7qa5FXQu5bTFsXwErML0GwoWoBLZ1s2AYxSLuFhqmuqSeCwIDAQAB",
+  "incognito": "split",
   "permissions": [
     "storage",
     "activeTab",

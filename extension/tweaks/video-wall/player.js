@@ -20,8 +20,9 @@ const picker = document.getElementById('picker');
 const tileTpl = document.getElementById('tileTpl');
 
 const tiles = [];
-let audioTile = null; // the one tile allowed to make sound
-let wantsAudio = null; // tile waiting for a user gesture before it can unmute
+// Tiles muted only because Chrome blocked autoplay with sound; they get their
+// sound back on the first click or key press in this tab.
+const blockedAudio = new Set();
 let myTabId = null;
 
 // ---------------------------------------------------------------------------
@@ -48,7 +49,9 @@ function addTile({ src, name, revoke = false, fileUrl = null }) {
   el.querySelector('.name').title = name;
   el.querySelector('.close').addEventListener('click', () => removeTile(tile));
   el.querySelector('.audio').addEventListener('click', () => {
-    setAudio(audioTile === tile ? null : tile);
+    blockedAudio.delete(tile);
+    video.muted = !video.muted;
+    if (!video.muted) playTile(tile);
   });
 
   video.addEventListener('loadedmetadata', () => {
@@ -58,14 +61,7 @@ function addTile({ src, name, revoke = false, fileUrl = null }) {
     }
   });
 
-  // Unmuting from the native controls moves the audio to this tile.
-  video.addEventListener('volumechange', () => {
-    if (!video.muted && audioTile !== tile) setAudio(tile);
-    else if (video.muted && audioTile === tile) {
-      audioTile = null;
-      renderAudio();
-    }
-  });
+  video.addEventListener('volumechange', () => renderAudio(tile));
 
   video.addEventListener('error', () => {
     const box = el.querySelector('.error');
@@ -76,10 +72,10 @@ function addTile({ src, name, revoke = false, fileUrl = null }) {
   tiles.push(tile);
   wall.appendChild(el);
 
-  video.muted = true;
+  video.muted = false;
   video.src = src;
-  if (!audioTile) setAudio(tile);
-  else playTile(tile);
+  renderAudio(tile);
+  playTile(tile);
 
   layout();
   saveHash();
@@ -95,12 +91,7 @@ function removeTile(tile) {
   tile.video.load();
   tile.el.remove();
   if (tile.revoke) URL.revokeObjectURL(tile.src);
-  if (wantsAudio === tile) wantsAudio = null;
-  if (audioTile === tile) {
-    audioTile = null;
-    if (tiles.length === 1) setAudio(tiles[0]);
-  }
-  renderAudio();
+  blockedAudio.delete(tile);
   layout();
   saveHash();
 }
@@ -111,35 +102,26 @@ function playTile(tile) {
     if (err && err.name === 'NotAllowedError' && !video.muted) {
       // Autoplay with sound needs a user gesture on this tab: play muted for
       // now and unmute on the first click or key press.
-      wantsAudio = tile;
-      if (audioTile === tile) audioTile = null;
+      blockedAudio.add(tile);
       video.muted = true;
-      renderAudio();
       video.play().catch(() => {});
     }
   });
 }
 
-function setAudio(tile) {
-  audioTile = tile;
-  wantsAudio = null;
-  for (const t of tiles) t.video.muted = t !== tile;
-  renderAudio();
-  if (tile) playTile(tile);
-}
-
-function renderAudio() {
-  for (const t of tiles) {
-    const on = t === audioTile;
-    t.el.classList.toggle('has-audio', on);
-    const btn = t.el.querySelector('.audio');
-    btn.textContent = on ? '🔊' : '🔇';
-    btn.title = on ? 'Mute' : 'Listen to this video';
-  }
+function renderAudio(tile) {
+  const btn = tile.el.querySelector('.audio');
+  btn.textContent = tile.video.muted ? '🔇' : '🔊';
+  btn.title = tile.video.muted ? 'Unmute' : 'Mute';
 }
 
 function unlockAudio() {
-  if (wantsAudio && tiles.includes(wantsAudio)) setAudio(wantsAudio);
+  for (const tile of blockedAudio) {
+    if (!tiles.includes(tile)) continue;
+    tile.video.muted = false;
+    playTile(tile);
+  }
+  blockedAudio.clear();
 }
 document.addEventListener('pointerdown', unlockAudio, true);
 document.addEventListener('keydown', unlockAudio, true);

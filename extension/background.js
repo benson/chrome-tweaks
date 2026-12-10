@@ -186,6 +186,12 @@ chrome.runtime.onStartup.addListener(() => {
   syncTweetClipMenu();
 });
 
+// "incognito": "split" gives incognito windows their own copy of this worker.
+// onInstalled/onStartup never fire there, so set up its menu when it starts.
+if (chrome.extension.inIncognitoContext) {
+  syncTweetClipMenu();
+}
+
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === 'sync' && changes.tweetclip) {
     syncTweetClipMenu();

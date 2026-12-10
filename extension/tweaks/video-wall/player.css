@@ -52,21 +52,6 @@ body {
   border-radius: 4px;
 }
 
-/* Ring on the tile that has sound, drawn above the video */
-.tile::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 2px transparent;
-  pointer-events: none;
-  transition: box-shadow 0.15s;
-}
-
-.tile.has-audio::after {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
 .tile video {
   width: 100%;
   height: 100%;
@@ -120,9 +105,6 @@ body {
   background: rgba(59, 130, 246, 0.85);
 }
 
-.tile.has-audio .audio {
-  background: var(--accent);
-}
 
 .error {
   position: absolute;
