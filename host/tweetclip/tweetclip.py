@@ -25,9 +25,71 @@ def clean_old():
                 pass
 
 
-def run(url):
+def powershell(script, sta=False):
+    args = ['powershell.exe', '-NoProfile']
+    if sta:
+        args.append('-STA')
+    subprocess.run(
+        args + ['-Command', script],
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        check=True,
+    )
+
+
+def ps_quote(path):
+    return "'" + path.replace("'", "''") + "'"
+
+
+def copy_file_to_clipboard(path):
+    powershell(f'Set-Clipboard -LiteralPath {ps_quote(path)}')
+
+
+def copy_image_to_clipboard(path):
+    powershell(
+        'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; '
+        f'$img = [System.Drawing.Image]::FromFile({ps_quote(path)}); '
+        '[System.Windows.Forms.Clipboard]::SetImage($img); $img.Dispose()',
+        sta=True,
+    )
+
+
+def safe_name(name, fallback):
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', '_', name or '').strip(' .')[:120]
+    return name or fallback
+
+
+def download(url, name):
+    if not url.lower().startswith(('http://', 'https://')):
+        raise ValueError('only http(s) links can be downloaded')
+    path = os.path.join(OUT, safe_name(name, 'download'))
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r, open(path, 'wb') as f:
+        shutil.copyfileobj(r, f)
+    return path
+
+
+def run(msg):
     os.makedirs(OUT, exist_ok=True)
     clean_old()
+    # Right-Click Menu (chrome-tweaks media menu)
+    if 'filePath' in msg:
+        path = msg['filePath']
+        if not os.path.isfile(path):
+            return {'ok': False, 'error': 'file not found'}
+        copy_file_to_clipboard(path)
+        return {'ok': True, 'file': path}
+    if 'videoUrl' in msg:
+        path = download(msg['videoUrl'], msg.get('name') or 'video.mp4')
+        copy_file_to_clipboard(path)
+        return {'ok': True, 'file': path}
+    if 'imageUrl' in msg:
+        path = download(msg['imageUrl'], msg.get('name') or 'image')
+        copy_image_to_clipboard(path)
+        return {'ok': True, 'file': path}
+    # TweetClip: a tweet link
+    return run_tweet(msg['url'])
+
+
+def run_tweet(url):
     tweet_id = re.search(r'/status/(\d+)', url).group(1)
     req = urllib.request.Request(f'https://api.fxtwitter.com/status/{tweet_id}', headers=UA)
     tweet = json.load(urllib.request.urlopen(req, timeout=20))['tweet']
@@ -41,16 +103,12 @@ def run(url):
     path = os.path.join(OUT, f'{tweet_id}.mp4')
     with urllib.request.urlopen(urllib.request.Request(videos[0]['url'], headers=UA), timeout=60) as r, open(path, 'wb') as f:
         shutil.copyfileobj(r, f)
-    subprocess.run(
-        ['powershell.exe', '-NoProfile', '-Command', f"Set-Clipboard -LiteralPath '{path}'"],
-        creationflags=subprocess.CREATE_NO_WINDOW,
-        check=True,
-    )
+    copy_file_to_clipboard(path)
     return {'ok': True, 'file': path}
 
 
 if __name__ == '__main__':
     try:
-        send_msg(run(read_msg()['url']))
+        send_msg(run(read_msg()))
     except Exception as e:
         send_msg({'ok': False, 'error': str(e)})

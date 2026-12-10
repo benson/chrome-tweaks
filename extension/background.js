@@ -15,6 +15,9 @@ const DEFAULT_SETTINGS = {
   videoWall: {
     enabled: true,
   },
+  mediaMenu: {
+    enabled: true,
+  },
 };
 
 function extractHostname(url) {
@@ -35,6 +38,7 @@ async function getSettings() {
   const wf = stored.windowedFullscreen || {};
   const tc = stored.tweetclip || {};
   const vw = stored.videoWall || {};
+  const mm = stored.mediaMenu || {};
   return {
     windowedFullscreen: {
       enabled: wf.enabled !== false,
@@ -46,6 +50,9 @@ async function getSettings() {
     },
     videoWall: {
       enabled: vw.enabled !== false,
+    },
+    mediaMenu: {
+      enabled: mm.enabled !== false,
     },
   };
 }
@@ -66,7 +73,9 @@ async function getWfConfigForUrl(url) {
 // ---------------------------------------------------------------------------
 async function syncTweetClipMenu() {
   const { tweetclip } = await getSettings();
-  await chrome.contextMenus.removeAll().catch(() => {});
+  // Remove only this menu item, not removeAll(): with "incognito": "split",
+  // removeAll() from the incognito worker also wipes the regular window's items.
+  await chrome.contextMenus.remove(TWEETCLIP_MENU_ID).catch(() => {});
   if (!tweetclip.enabled) return;
 
   chrome.contextMenus.create(
@@ -174,6 +183,109 @@ async function handOffFileTab(fileTab, url) {
 }
 
 // ---------------------------------------------------------------------------
+// Right-Click Menu: copy / save / open / copy link for images and videos
+// ---------------------------------------------------------------------------
+const fxVideoCache = new Map(); // tweet id -> [mp4 url, ...]
+
+// X plays video from blob: URLs; fxtwitter gives the real MP4s, main tweet first, then any quoted tweet.
+async function resolveTweetVideo(tweetUrl, index = 0) {
+  const match = /\/status\/(\d+)/.exec(tweetUrl || '');
+  if (!match) throw new Error('no tweet link found');
+  const id = match[1];
+  let videos = fxVideoCache.get(id);
+  if (!videos) {
+    const res = await fetch(`https://api.fxtwitter.com/status/${id}`);
+    if (!res.ok) throw new Error(`fxtwitter returned ${res.status}`);
+    const { tweet } = await res.json();
+    videos = [
+      ...((tweet && tweet.media && tweet.media.videos) || []),
+      ...((tweet && tweet.quote && tweet.quote.media && tweet.quote.media.videos) || []),
+    ].map((v) => v.url);
+    fxVideoCache.set(id, videos);
+  }
+  if (!videos.length) throw new Error('no video in that tweet');
+  return videos[Math.min(Math.max(0, index | 0), videos.length - 1)];
+}
+
+async function mediaUrlFor(message) {
+  if (message.url) return message.url;
+  if (message.tweetUrl) return resolveTweetVideo(message.tweetUrl, message.index);
+  throw new Error('no file for this video');
+}
+
+function safeFileName(name, fallback) {
+  const clean = String(name || '')
+    .replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 120);
+  return clean || fallback;
+}
+
+function fileUrlToPath(url) {
+  return decodeURIComponent(new URL(url).pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\//g, '\\');
+}
+
+async function fetchAsDataUrl(url) {
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error(`the image returned ${res.status}`);
+  const blob = await res.blob();
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return `data:${blob.type || 'application/octet-stream'};base64,${btoa(binary)}`;
+}
+
+async function handleMediaMessage(message, sender) {
+  switch (message.type) {
+    case 'MEDIA_FETCH':
+      return { ok: true, dataUrl: await fetchAsDataUrl(message.url) };
+
+    case 'MEDIA_RESOLVE_X':
+      return { ok: true, url: await resolveTweetVideo(message.tweetUrl, message.index) };
+
+    case 'MEDIA_SAVE': {
+      const url = await mediaUrlFor(message);
+      const name = message.name || new URL(url).pathname.split('/').pop();
+      await chrome.downloads.download({ url, filename: safeFileName(name, 'download') });
+      return { ok: true };
+    }
+
+    case 'MEDIA_OPEN': {
+      const url = await mediaUrlFor(message);
+      const tab = sender && sender.tab;
+      await chrome.tabs.create({
+        url,
+        active: false,
+        ...(tab ? { index: tab.index + 1, openerTabId: tab.id, windowId: tab.windowId } : {}),
+      });
+      return { ok: true };
+    }
+
+    case 'MEDIA_COPY_NATIVE': {
+      // Browsers can't put video on the clipboard: the TweetClip helper downloads
+      // the file and copies it like File Explorer would.
+      const url = await mediaUrlFor(message);
+      const name = safeFileName(message.name || new URL(url).pathname.split('/').pop(), message.kind);
+      let hostMsg;
+      if (url.startsWith('file:')) hostMsg = { filePath: fileUrlToPath(url) };
+      else if (message.kind === 'image') hostMsg = { imageUrl: url, name };
+      else hostMsg = { videoUrl: url, name };
+      let res;
+      try {
+        res = await chrome.runtime.sendNativeMessage(TWEETCLIP_HOST, hostMsg);
+      } catch (err) {
+        throw new Error('the TweetClip helper isn\'t set up (run host\\tweetclip\\install.bat): ' + err.message);
+      }
+      if (!res || !res.ok) throw new Error((res && res.error) || 'the helper failed');
+      return { ok: true };
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Lifecycle & Storage Sync
 // ---------------------------------------------------------------------------
 chrome.runtime.onInstalled.addListener(async () => {
@@ -203,6 +315,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 // ---------------------------------------------------------------------------
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== 'string') return;
+
+  if (message.type.startsWith('MEDIA_')) {
+    handleMediaMessage(message, sender)
+      .then((res) => sendResponse(res || { ok: false, error: 'unknown request' }))
+      .catch((err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err) }));
+    return true;
+  }
 
   if (message.type === 'VIDEO_WALL_OPEN') {
     // From bridge.html, which only exists inside a page's tab

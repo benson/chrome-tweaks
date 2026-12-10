@@ -12,6 +12,9 @@ const DEFAULT_SETTINGS = {
   videoWall: {
     enabled: true,
   },
+  mediaMenu: {
+    enabled: true,
+  },
 };
 
 const activeSummary = document.getElementById('activeSummary');
@@ -28,6 +31,7 @@ const wfExitBtn = document.getElementById('wfExitBtn');
 const tcEnabled = document.getElementById('tcEnabled');
 const tcActivePill = document.getElementById('tcActivePill');
 
+const mmEnabled = document.getElementById('mmEnabled');
 const vwEnabled = document.getElementById('vwEnabled');
 const vwSubcontrols = document.getElementById('vwSubcontrols');
 const vwOpenBtn = document.getElementById('vwOpenBtn');
@@ -64,9 +68,10 @@ function render() {
   const wf = state.windowedFullscreen;
   const tc = state.tweetclip;
   const vw = state.videoWall;
+  const mm = state.mediaMenu;
 
-  const total = 3;
-  const enabledCount = [wf.enabled, tc.enabled, vw.enabled].filter(Boolean).length;
+  const total = 4;
+  const enabledCount = [wf.enabled, tc.enabled, vw.enabled, mm.enabled].filter(Boolean).length;
   activeSummary.textContent =
     enabledCount === 0 ? 'All tweaks paused' : `${enabledCount} of ${total} tweaks enabled`;
 
@@ -91,6 +96,9 @@ function render() {
   tcEnabled.checked = tc.enabled;
   tcActivePill.classList.toggle('hidden', !(tc.enabled && isTwitterHost(currentHost)));
 
+  // Right-Click Menu
+  mmEnabled.checked = mm.enabled;
+
   // Video Wall
   vwEnabled.checked = vw.enabled;
   vwSubcontrols.classList.toggle('disabled', !vw.enabled);
@@ -101,6 +109,7 @@ async function saveState() {
     windowedFullscreen: state.windowedFullscreen,
     tweetclip: state.tweetclip,
     videoWall: state.videoWall,
+    mediaMenu: state.mediaMenu,
   });
 }
 
@@ -113,6 +122,7 @@ async function init() {
   const wf = stored.windowedFullscreen || {};
   const tc = stored.tweetclip || {};
   const vw = stored.videoWall || {};
+  const mm = stored.mediaMenu || {};
   state = {
     windowedFullscreen: {
       enabled: wf.enabled !== false,
@@ -124,6 +134,9 @@ async function init() {
     },
     videoWall: {
       enabled: vw.enabled !== false,
+    },
+    mediaMenu: {
+      enabled: mm.enabled !== false,
     },
   };
 
@@ -191,6 +204,12 @@ wfExitBtn.addEventListener('click', () => {
 
 tcEnabled.addEventListener('change', async () => {
   state.tweetclip.enabled = tcEnabled.checked;
+  render();
+  await saveState();
+});
+
+mmEnabled.addEventListener('change', async () => {
+  state.mediaMenu.enabled = mmEnabled.checked;
   render();
   await saveState();
 });

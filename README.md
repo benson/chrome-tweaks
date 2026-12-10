@@ -16,7 +16,13 @@ Right-click any X / Twitter video → **Copy video to clipboard** → paste the 
 - Prevents X's custom video menu and right-click play/pause toggle from getting in the way.
 - Uses a tiny local Python native messaging host (Windows, stdlib only) that downloads via `api.fxtwitter.com` into `%TEMP%\tweetclip` and copies the file to your clipboard.
 
-### 3. Video Wall
+### 3. Right-Click Menu
+Right-click an image or video and you get just four options: **Copy**, **Save**, **Open in new tab**, and **Copy link**. Right-clicking anything else (text, links, text boxes) still shows Chrome's menu, and **Shift + right-click** always does.
+- Finds images under invisible overlays (Instagram-style), and saves/copies X images at original size.
+- **Copy video** uses the TweetClip native helper (set it up below): it downloads the video and puts the *file* on your clipboard, so you can paste it into Discord, Signal, Slack or File Explorer.
+- Videos work when there's a real file: plain `.mp4`/`.webm` videos, local files, and X/Twitter (via fxtwitter). Streaming sites (YouTube, Instagram, Reddit, Twitch…) split video into pieces, so those items are grayed out there.
+
+### 4. Video Wall
 Drag a video file into Chrome and it plays in a **Video Wall** tab. Drop more and they're tiled into that same tab, sized so each one is as large as possible.
 - Drop on almost any page. Pages that take file drops themselves (upload areas, Gmail, Slack, etc.) keep them.
 - Drop several at once, or drop straight onto the Video Wall tab, or use **Choose videos…**.
@@ -43,7 +49,7 @@ Drag a video file into Chrome and it plays in a **Video Wall** tab. Drop more an
 *(Windowed Fullscreen works immediately with no extra setup!)*
 
 ### 2. Optional: Enable TweetClip Native Host (Windows)
-Only needed if you use the **TweetClip** right-click video copy feature (requires Python 3):
+Only needed for copying videos to the clipboard (**TweetClip** and the Right-Click Menu's **Copy video**). Requires Python 3:
 1. Open `host\tweetclip\` in File Explorer.
 2. Double-click `install.bat`. It automatically writes your local path into `com.bensonperry.tweetclip.json` and registers the native messaging host in `HKCU`.
    > **Note:** Run `install.bat` from File Explorer or a regular terminal (not from an MSIX-sandboxed app shell, whose registry writes can be virtualized where Chrome can't see them).
@@ -63,6 +69,8 @@ chrome-tweaks/
 │       ├── windowed-fullscreen/
 │       │   ├── main-world.js
 │       │   └── isolated-bridge.js
+│       ├── media-menu/
+│       │   └── content.js        (right-click menu on images & videos)
 │       ├── tweetclip/
 │       │   └── content.js
 │       └── video-wall/
