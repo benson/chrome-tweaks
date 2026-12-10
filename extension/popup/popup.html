@@ -79,6 +79,28 @@
         </div>
       </label>
     </section>
+
+    <!-- Tweak 3: Video Wall -->
+    <section class="card">
+      <label class="row toggle-row" for="vwEnabled">
+        <div class="row-text">
+          <span class="row-title">Video Wall</span>
+          <span class="row-desc">Drop videos into Chrome to tile them in one tab</span>
+        </div>
+        <div class="switch">
+          <input type="checkbox" id="vwEnabled" checked />
+          <span class="slider"></span>
+        </div>
+      </label>
+
+      <div class="subcontrols" id="vwSubcontrols">
+        <button type="button" class="link-btn" id="vwOpenBtn">Open Video Wall</button>
+        <p class="hint hidden" id="vwFileHint">
+          To catch drops on the New Tab page, turn on
+          <a href="#" id="vwFileAccessLink">Allow access to file URLs</a>.
+        </p>
+      </div>
+    </section>
   </div>
 
   <script src="popup.js"></script>

@@ -9,6 +9,9 @@ const DEFAULT_SETTINGS = {
   tweetclip: {
     enabled: true,
   },
+  videoWall: {
+    enabled: true,
+  },
 };
 
 const activeSummary = document.getElementById('activeSummary');
@@ -24,6 +27,12 @@ const wfExitBtn = document.getElementById('wfExitBtn');
 
 const tcEnabled = document.getElementById('tcEnabled');
 const tcActivePill = document.getElementById('tcActivePill');
+
+const vwEnabled = document.getElementById('vwEnabled');
+const vwSubcontrols = document.getElementById('vwSubcontrols');
+const vwOpenBtn = document.getElementById('vwOpenBtn');
+const vwFileHint = document.getElementById('vwFileHint');
+const vwFileAccessLink = document.getElementById('vwFileAccessLink');
 
 let currentTabId = null;
 let currentHost = '';
@@ -54,14 +63,12 @@ function isTwitterHost(host) {
 function render() {
   const wf = state.windowedFullscreen;
   const tc = state.tweetclip;
+  const vw = state.videoWall;
 
-  const enabledCount = (wf.enabled ? 1 : 0) + (tc.enabled ? 1 : 0);
+  const total = 3;
+  const enabledCount = [wf.enabled, tc.enabled, vw.enabled].filter(Boolean).length;
   activeSummary.textContent =
-    enabledCount === 0
-      ? 'All tweaks paused'
-      : enabledCount === 1
-        ? '1 of 2 tweaks enabled'
-        : '2 of 2 tweaks enabled';
+    enabledCount === 0 ? 'All tweaks paused' : `${enabledCount} of ${total} tweaks enabled`;
 
   // Windowed Fullscreen
   wfEnabled.checked = wf.enabled;
@@ -83,12 +90,17 @@ function render() {
   // TweetClip
   tcEnabled.checked = tc.enabled;
   tcActivePill.classList.toggle('hidden', !(tc.enabled && isTwitterHost(currentHost)));
+
+  // Video Wall
+  vwEnabled.checked = vw.enabled;
+  vwSubcontrols.classList.toggle('disabled', !vw.enabled);
 }
 
 async function saveState() {
   await chrome.storage.sync.set({
     windowedFullscreen: state.windowedFullscreen,
     tweetclip: state.tweetclip,
+    videoWall: state.videoWall,
   });
 }
 
@@ -100,6 +112,7 @@ async function init() {
 
   const wf = stored.windowedFullscreen || {};
   const tc = stored.tweetclip || {};
+  const vw = stored.videoWall || {};
   state = {
     windowedFullscreen: {
       enabled: wf.enabled !== false,
@@ -109,7 +122,14 @@ async function init() {
     tweetclip: {
       enabled: tc.enabled !== false,
     },
+    videoWall: {
+      enabled: vw.enabled !== false,
+    },
   };
+
+  chrome.extension.isAllowedFileSchemeAccess((allowed) => {
+    vwFileHint.classList.toggle('hidden', allowed);
+  });
 
   const tab = tabs && tabs[0];
   if (tab) {
@@ -173,6 +193,31 @@ tcEnabled.addEventListener('change', async () => {
   state.tweetclip.enabled = tcEnabled.checked;
   render();
   await saveState();
+});
+
+vwEnabled.addEventListener('change', async () => {
+  state.videoWall.enabled = vwEnabled.checked;
+  render();
+  await saveState();
+});
+
+vwOpenBtn.addEventListener('click', async () => {
+  const url = chrome.runtime.getURL('tweaks/video-wall/player.html');
+  const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
+  const existing = contexts.find((c) => (c.documentUrl || '').startsWith(url) && c.tabId >= 0);
+  if (existing) {
+    await chrome.tabs.update(existing.tabId, { active: true });
+    await chrome.windows.update(existing.windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+  window.close();
+});
+
+vwFileAccessLink.addEventListener('click', (event) => {
+  event.preventDefault();
+  chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id });
+  window.close();
 });
 
 init();

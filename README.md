@@ -16,6 +16,15 @@ Right-click any X / Twitter video → **Copy video to clipboard** → paste the 
 - Prevents X's custom video menu and right-click play/pause toggle from getting in the way.
 - Uses a tiny local Python native messaging host (Windows, stdlib only) that downloads via `api.fxtwitter.com` into `%TEMP%\tweetclip` and copies the file to your clipboard.
 
+### 3. Video Wall
+Drag a video file into Chrome and it plays in a **Video Wall** tab. Drop more and they're tiled into that same tab, sized so each one is as large as possible.
+- Drop on almost any page. Pages that take file drops themselves (upload areas, Gmail, Slack, etc.) keep them.
+- Drop several at once, or drop straight onto the Video Wall tab, or use **Choose videos…**.
+- Only one tile plays sound at a time: click 🔊 on a tile (or unmute it) to switch. If Chrome blocks autoplay with sound, the sound starts on your first click or key press in the tab.
+- Hover a tile for its name and ✕ to remove it. **Space** plays/pauses everything. Videos loop.
+- **Drops on the New Tab page or the tab strip:** Chrome opens those itself as a `file:///` tab. To have them go to the wall, turn on **Allow access to file URLs** in the extension's details on `chrome://extensions`. Those videos also survive a reload of the wall. Videos dropped onto pages don't (Chrome doesn't give pages the file's location).
+- Plays whatever Chrome can play: MP4 (H.264), WebM, MOV (H.264), and most MKV. AVI and some codecs (e.g. HEVC without hardware support) show a "can't play" message instead.
+
 ---
 
 ## Installation
@@ -53,8 +62,12 @@ chrome-tweaks/
 │       ├── windowed-fullscreen/
 │       │   ├── main-world.js
 │       │   └── isolated-bridge.js
-│       └── tweetclip/
-│           └── content.js
+│       ├── tweetclip/
+│       │   └── content.js
+│       └── video-wall/
+│           ├── drop-catcher.js   (content script: catches drops, file:// handoff)
+│           ├── bridge.html/.js   (hidden frame that passes dropped files to the wall)
+│           └── player.html/.js/.css
 └── host/
     └── tweetclip/
         ├── install.bat

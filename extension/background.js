@@ -12,6 +12,9 @@ const DEFAULT_SETTINGS = {
   tweetclip: {
     enabled: true,
   },
+  videoWall: {
+    enabled: true,
+  },
 };
 
 function extractHostname(url) {
@@ -31,6 +34,7 @@ async function getSettings() {
   const stored = await chrome.storage.sync.get(DEFAULT_SETTINGS);
   const wf = stored.windowedFullscreen || {};
   const tc = stored.tweetclip || {};
+  const vw = stored.videoWall || {};
   return {
     windowedFullscreen: {
       enabled: wf.enabled !== false,
@@ -39,6 +43,9 @@ async function getSettings() {
     },
     tweetclip: {
       enabled: tc.enabled !== false,
+    },
+    videoWall: {
+      enabled: vw.enabled !== false,
     },
   };
 }
@@ -103,6 +110,70 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 // ---------------------------------------------------------------------------
+// Video Wall: one tab that tiles every video dropped into Chrome
+// ---------------------------------------------------------------------------
+const VIDEO_WALL_URL = chrome.runtime.getURL('tweaks/video-wall/player.html');
+
+// A just-created wall tab may not show up in getContexts until its page has
+// loaded, so remember it to keep quick back-to-back drops in one wall.
+let pendingWallTabId = null;
+
+async function findVideoWallTab() {
+  const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
+  const ctx = contexts.find((c) => (c.documentUrl || '').startsWith(VIDEO_WALL_URL) && c.tabId >= 0);
+  if (ctx) return { tabId: ctx.tabId, windowId: ctx.windowId };
+  if (pendingWallTabId !== null) {
+    const tab = await chrome.tabs.get(pendingWallTabId).catch(() => null);
+    if (tab) return { tabId: tab.id, windowId: tab.windowId };
+    pendingWallTabId = null;
+  }
+  return null;
+}
+
+async function focusTab(tabId, windowId) {
+  await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+  await chrome.windows.update(windowId, { focused: true }).catch(() => {});
+}
+
+async function openVideoWall(senderTab) {
+  const existing = await findVideoWallTab();
+  if (existing) {
+    await focusTab(existing.tabId, existing.windowId);
+    return existing.tabId;
+  }
+  const props = { url: VIDEO_WALL_URL, active: true };
+  if (senderTab && typeof senderTab.windowId === 'number') {
+    props.windowId = senderTab.windowId;
+    props.index = senderTab.index + 1;
+  }
+  const tab = await chrome.tabs.create(props);
+  pendingWallTabId = tab.id;
+  return tab.id;
+}
+
+// Chrome opened a dropped video as a file:// tab (drop on the New Tab page or
+// tab strip). Turn that tab into the wall, or add the video to the open wall
+// and put the tab back the way it was.
+async function handOffFileTab(fileTab, url) {
+  const existing = await findVideoWallTab();
+  if (!existing) {
+    const hash = new URLSearchParams([['src', url]]).toString();
+    await chrome.tabs.update(fileTab.id, { url: VIDEO_WALL_URL + '#' + hash });
+    pendingWallTabId = fileTab.id;
+    return;
+  }
+  await chrome.runtime
+    .sendMessage({ type: 'VIDEO_WALL_PLAYER_ADD_URLS', tabId: existing.tabId, urls: [url] })
+    .catch(() => {});
+  await focusTab(existing.tabId, existing.windowId);
+  try {
+    await chrome.tabs.goBack(fileTab.id);
+  } catch (_) {
+    await chrome.tabs.remove(fileTab.id).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Lifecycle & Storage Sync
 // ---------------------------------------------------------------------------
 chrome.runtime.onInstalled.addListener(async () => {
@@ -126,6 +197,26 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 // ---------------------------------------------------------------------------
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== 'string') return;
+
+  if (message.type === 'VIDEO_WALL_OPEN') {
+    // From bridge.html, which only exists inside a page's tab
+    openVideoWall(sender && sender.tab)
+      .then((tabId) => sendResponse({ tabId }))
+      .catch((err) => sendResponse({ error: err && err.message ? err.message : String(err) }));
+    return true;
+  }
+
+  if (message.type === 'VIDEO_WALL_ADD_FILE_URL') {
+    const tab = sender && sender.tab;
+    const url = typeof message.url === 'string' ? message.url : '';
+    if (tab && typeof tab.id === 'number' && url.startsWith('file:') && sender.frameId === 0) {
+      getSettings()
+        .then(({ videoWall }) => (videoWall.enabled ? handOffFileTab(tab, url) : null))
+        .catch(() => {});
+    }
+    sendResponse({ ok: true });
+    return false;
+  }
 
   if (message.type === 'GET_WF_CONFIG') {
     const tabUrl = (sender && sender.tab && sender.tab.url) || message.url || '';

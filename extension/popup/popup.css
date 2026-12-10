@@ -259,6 +259,27 @@ body {
   color: var(--text-muted);
 }
 
+.hint a {
+  color: var(--pill-text);
+}
+
+.link-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.link-btn:hover {
+  border-color: var(--accent);
+}
+
 kbd {
   display: inline-block;
   padding: 0.5px 4px;

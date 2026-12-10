@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Wall</title>
+  <link rel="icon" href="../../icons/icon16.png" />
+  <link rel="stylesheet" href="player.css" />
+</head>
+<body>
+  <main id="wall" aria-label="Video wall"></main>
+
+  <div id="empty" class="empty">
+    <div class="empty-card">
+      <h1>Video Wall</h1>
+      <p>Drop video files anywhere in Chrome. Each one is tiled into this tab.</p>
+      <button type="button" id="pickBtn">Choose videos…</button>
+      <p class="keys">
+        <kbd>Space</kbd> play/pause all · click <span class="ico">🔊</span> on a tile to hear it
+      </p>
+    </div>
+  </div>
+
+  <div id="dropVeil" class="drop-veil hidden"><div>Drop to add</div></div>
+  <input type="file" id="picker" accept="video/*,.mkv,.mov,.m4v" multiple hidden />
+
+  <template id="tileTpl">
+    <section class="tile">
+      <video playsinline loop controls preload="auto"></video>
+      <div class="bar">
+        <span class="name"></span>
+        <button type="button" class="audio" title="Listen to this video"></button>
+        <button type="button" class="close" title="Remove">✕</button>
+      </div>
+      <div class="error hidden"></div>
+    </section>
+  </template>
+
+  <script src="player.js"></script>
+</body>
+</html>
