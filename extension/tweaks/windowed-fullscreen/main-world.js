@@ -79,10 +79,17 @@
   let handlingNativeFsTs = 0;
 
   const STYLE_ATTR = 'data-wf-style';
+  // Lock page scroll on <html> only. Adding overflow: hidden to <body> as well
+  // stops <body> from passing its overflow up to the viewport, which resets
+  // window.scrollY to 0. Virtualized feeds (X's timeline) then unmount the row
+  // holding the video, which ends windowed fullscreen and restarts the video.
   const WF_CSS = `
-html[data-wf-active="true"],
-body[data-wf-active="true"] {
+html[data-wf-active="true"] {
   overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body[data-wf-active="true"] {
   overscroll-behavior: none !important;
 }
 
