@@ -43,7 +43,7 @@ function nameFromFileUrl(url) {
 function addTile({ src, name, revoke = false, fileUrl = null }) {
   const el = tileTpl.content.firstElementChild.cloneNode(true);
   const video = el.querySelector('video');
-  const tile = { el, video, src, name, revoke, fileUrl, aspect: 16 / 9 };
+  const tile = { el, video, src, name, revoke, fileUrl, aspect: 16 / 9, wheelAcc: 0, volTimer: 0 };
 
   el.querySelector('.name').textContent = name;
   el.querySelector('.name').title = name;
@@ -62,6 +62,7 @@ function addTile({ src, name, revoke = false, fileUrl = null }) {
   });
 
   video.addEventListener('volumechange', () => renderAudio(tile));
+  el.addEventListener('wheel', (event) => onTileWheel(tile, event), { passive: false });
 
   video.addEventListener('error', () => {
     const box = el.querySelector('.error');
@@ -92,6 +93,7 @@ function removeTile(tile) {
   tile.el.remove();
   if (tile.revoke) URL.revokeObjectURL(tile.src);
   blockedAudio.delete(tile);
+  clearTimeout(tile.volTimer);
   layout();
   saveHash();
 }
@@ -113,6 +115,48 @@ function renderAudio(tile) {
   const btn = tile.el.querySelector('.audio');
   btn.textContent = tile.video.muted ? '🔇' : '🔊';
   btn.title = tile.video.muted ? 'Unmute' : 'Mute';
+}
+
+// ---------------------------------------------------------------------------
+// Scroll wheel over a tile: volume. Up = louder, down = quieter, 5% per notch.
+// Trackpads send many small deltas, so they're summed until a notch's worth.
+// Ctrl+wheel is left alone so page zoom still works.
+// ---------------------------------------------------------------------------
+const VOLUME_STEP = 0.05;
+const WHEEL_NOTCH_PX = 100;
+
+function onTileWheel(tile, event) {
+  if (event.ctrlKey || !event.deltaY) return;
+  event.preventDefault();
+
+  const px = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaMode === 2 ? event.deltaY * 100 : event.deltaY;
+  // Reset the running total when the direction flips.
+  if (Math.sign(px) !== Math.sign(tile.wheelAcc)) tile.wheelAcc = 0;
+  tile.wheelAcc += px;
+  const notches = Math.trunc(tile.wheelAcc / WHEEL_NOTCH_PX);
+  if (!notches) return;
+  tile.wheelAcc -= notches * WHEEL_NOTCH_PX;
+
+  const video = tile.video;
+  // A muted tile counts as 0 while you scroll, so scrolling up unmutes it
+  // from 5% instead of jumping to its old volume.
+  const current = video.muted ? 0 : video.volume;
+  const next = Math.round(Math.min(1, Math.max(0, current - notches * VOLUME_STEP)) * 100) / 100;
+  video.volume = next;
+  // A wheel isn't a user gesture, so unmuting a tile Chrome muted for autoplay
+  // would make Chrome pause it. Those wait for the first click as before.
+  if (next > 0 && video.muted && !blockedAudio.has(tile)) video.muted = false;
+  else if (next === 0) video.muted = true;
+  showVolume(tile);
+}
+
+function showVolume(tile) {
+  const badge = tile.el.querySelector('.volume');
+  const video = tile.video;
+  badge.textContent = video.muted ? (blockedAudio.has(tile) ? 'Click to unmute' : 'Muted') : `${Math.round(video.volume * 100)}%`;
+  badge.classList.remove('hidden');
+  clearTimeout(tile.volTimer);
+  tile.volTimer = setTimeout(() => badge.classList.add('hidden'), 900);
 }
 
 function unlockAudio() {

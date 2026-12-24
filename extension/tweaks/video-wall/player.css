@@ -105,6 +105,19 @@ body {
   background: rgba(59, 130, 246, 0.85);
 }
 
+/* ---- Volume badge shown while scrolling over a tile */
+.volume {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(17, 19, 24, 0.8);
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
+}
 
 .error {
   position: absolute;
