@@ -222,7 +222,9 @@ function safeFileName(name, fallback) {
 }
 
 function fileUrlToPath(url) {
-  return decodeURIComponent(new URL(url).pathname).replace(/^\/([A-Za-z]:)/, '$1').replace(/\//g, '\\');
+  const path = decodeURIComponent(new URL(url).pathname);
+  // Only Windows paths start with a drive letter; Mac paths are used as they are.
+  return /^\/[A-Za-z]:/.test(path) ? path.slice(1).replace(/\//g, '\\') : path;
 }
 
 async function fetchAsDataUrl(url) {
@@ -265,7 +267,7 @@ async function handleMediaMessage(message, sender) {
 
     case 'MEDIA_COPY_NATIVE': {
       // Browsers can't put video on the clipboard: the TweetClip helper downloads
-      // the file and copies it like File Explorer would.
+      // the file and copies it like File Explorer or Finder would.
       const url = await mediaUrlFor(message);
       const name = safeFileName(message.name || new URL(url).pathname.split('/').pop(), message.kind);
       let hostMsg;
@@ -276,7 +278,7 @@ async function handleMediaMessage(message, sender) {
       try {
         res = await chrome.runtime.sendNativeMessage(TWEETCLIP_HOST, hostMsg);
       } catch (err) {
-        throw new Error('the TweetClip helper isn\'t set up (run host\\tweetclip\\install.bat): ' + err.message);
+        throw new Error('the TweetClip helper isn\'t set up (run the installer in host/tweetclip): ' + err.message);
       }
       if (!res || !res.ok) throw new Error((res && res.error) || 'the helper failed');
       return { ok: true };

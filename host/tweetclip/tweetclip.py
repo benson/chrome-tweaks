@@ -2,6 +2,17 @@ import json, os, re, shutil, struct, subprocess, sys, tempfile, time, urllib.req
 
 UA = {'User-Agent': 'Mozilla/5.0'}
 OUT = os.path.join(tempfile.gettempdir(), 'tweetclip')
+MAC = sys.platform == 'darwin'
+MAC_COPY = '''
+ObjC.import('AppKit');
+function run(argv) {
+  const item = %s;
+  if (item.isNil()) throw new Error('could not read the file');
+  const board = $.NSPasteboard.generalPasteboard;
+  board.clearContents;
+  if (!board.writeObjects($([item]))) throw new Error('could not write to the clipboard');
+}
+'''
 
 
 def read_msg():
@@ -40,11 +51,28 @@ def ps_quote(path):
     return "'" + path.replace("'", "''") + "'"
 
 
+def osascript(script, path):
+    res = subprocess.run(
+        ['/usr/bin/osascript', '-l', 'JavaScript', '-e', script, path],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    if res.returncode:
+        raise RuntimeError(res.stderr.strip() or 'could not write to the clipboard')
+
+
 def copy_file_to_clipboard(path):
+    if MAC:
+        osascript(MAC_COPY % '$.NSURL.fileURLWithPath(argv[0])', path)
+        return
     powershell(f'Set-Clipboard -LiteralPath {ps_quote(path)}')
 
 
 def copy_image_to_clipboard(path):
+    if MAC:
+        osascript(MAC_COPY % '$.NSImage.alloc.initWithContentsOfFile(argv[0])', path)
+        return
     powershell(
         'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; '
         f'$img = [System.Drawing.Image]::FromFile({ps_quote(path)}); '
