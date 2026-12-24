@@ -26,7 +26,7 @@ Right-click an image or video and you get just four options: **Copy**, **Save**,
 Drag a video file into Chrome and it plays in a **Video Wall** tab. Drop more and they're tiled into that same tab, sized so each one is as large as possible.
 - Drop on almost any page. Pages that take file drops themselves (upload areas, Gmail, Slack, etc.) keep them.
 - Drop several at once, or drop straight onto the Video Wall tab, or use **Choose videos…**.
-- Every tile plays with sound. Click 🔊 on a tile to mute just that one. If Chrome blocks autoplay with sound, the sound starts on your first click or key press in the tab.
+- Every tile plays with sound. Click 🔊 on a tile to mute just that one. Scroll the mouse wheel over a tile to change that tile's volume (up is louder, down is quieter, 5% per notch). If Chrome blocks autoplay with sound, the sound starts on your first click or key press in the tab.
 - Works in incognito (if "Allow in Incognito" is on). Incognito windows get their own Video Wall, separate from your regular windows.
 - Hover a tile for its name and ✕ to remove it. **Space** plays/pauses everything. Videos loop.
 - **Drops on the New Tab page or the tab strip:** Chrome opens those itself as a `file:///` tab. To have them go to the wall, turn on **Allow access to file URLs** in the extension's details on `chrome://extensions`. Those videos also survive a reload of the wall. Videos dropped onto pages don't (Chrome doesn't give pages the file's location).
